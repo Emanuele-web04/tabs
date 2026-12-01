@@ -76,9 +76,6 @@ private final class TabsController<Value: Hashable>: UIViewController {
     private let tabs = UITabBarController()
     private var content: [Value: AnyView] = [:]
     private var hosts: [Value: TabsPanelHost] = [:]
-    private let edge = UIScrollEdgeElementContainerInteraction()
-    private let edgeArea = UIView()
-    private lazy var edgeTop = edgeArea.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor)
 
     override func loadView() {
         let view = TabsRootView()
@@ -91,13 +88,6 @@ private final class TabsController<Value: Hashable>: UIViewController {
         super.viewDidLoad()
         tabs.mode = .tabBar
         tabs.isTabBarHidden = true
-        edgeArea.isUserInteractionEnabled = false
-        edgeArea.addInteraction(edge)
-        edge.edge = .bottom
-        let shape = UIImageView(image: UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1)).image { _ in })
-        shape.frame = edgeArea.bounds
-        shape.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        edgeArea.addSubview(shape)
         bar.view.backgroundColor = .clear
         addChild(tabs)
         addChild(bar)
@@ -105,21 +95,13 @@ private final class TabsController<Value: Hashable>: UIViewController {
             view.frame = self.view.bounds
             view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         }
-        [tabs.view!, edgeArea, bar.view!].forEach(view.addSubview)
+        [tabs.view!, bar.view!].forEach(view.addSubview)
         tabs.didMove(toParent: self)
         bar.didMove(toParent: self)
-        edgeArea.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            edgeTop,
-            edgeArea.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            edgeArea.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            edgeArea.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-        ])
     }
 
     private func barHeight(_ height: CGFloat) {
         tabs.additionalSafeAreaInsets.bottom = height
-        edgeTop.constant = -height
     }
 
     func show(_ tabs: [Tabs.Tab<Value>], selected: Int, bar: some View) {
@@ -146,26 +128,8 @@ private final class TabsController<Value: Hashable>: UIViewController {
     private func host(for value: Value) -> TabsPanelHost {
         if let host = hosts[value] { return host }
         let host = TabsPanelHost(rootView: content[value] ?? AnyView(EmptyView()))
-        host.didLayout = { [unowned self] in followScrollView() }
         hosts[value] = host
         return host
-    }
-
-    override func viewDidLayoutSubviews() {
-        super.viewDidLayoutSubviews()
-        followScrollView()
-    }
-
-    private func followScrollView() {
-        let scrollView = tabs.selectedViewController.flatMap(Self.scrollView(in:))
-        if edge.scrollView !== scrollView { edge.scrollView = scrollView }
-    }
-
-    private static func scrollView(in controller: UIViewController) -> UIScrollView? {
-        if let navigation = controller as? UINavigationController {
-            return navigation.topViewController.flatMap(scrollView(in:))
-        }
-        return controller.contentScrollView(for: .bottom) ?? controller.children.lazy.compactMap(scrollView(in:)).first
     }
 }
 
@@ -183,7 +147,6 @@ private final class TabsRootView: UIView {
 
 @available(iOS 26.0, *)
 private final class TabsPanelHost: UIHostingController<AnyView> {
-    var didLayout: (() -> Void)?
     private var waiting: AnyView?
 
     func show(_ content: AnyView) {
@@ -193,11 +156,6 @@ private final class TabsPanelHost: UIHostingController<AnyView> {
     override func viewWillAppear(_ animated: Bool) {
         if let waiting { rootView = waiting; self.waiting = nil }
         super.viewWillAppear(animated)
-    }
-
-    override func viewDidLayoutSubviews() {
-        super.viewDidLayoutSubviews()
-        didLayout?()
     }
 }
 
