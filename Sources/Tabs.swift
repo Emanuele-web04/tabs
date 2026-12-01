@@ -45,6 +45,7 @@ extension Tabs {
                         })
                     .id([CGFloat(tabs.count), style.spacing, style.pillSize.width, style.pillSize.height])
                     .padding(.top, 20)
+                    .padding(.bottom, -10) // sits 10pt into the home indicator area
             }
             .ignoresSafeArea()
             .overlay { TabsMenuPanel(menu: menu, rows: menus, style: style) }

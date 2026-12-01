@@ -37,7 +37,9 @@ struct TabsBar: UIViewRepresentable {
         var sizedPill = false
         var spacedTabs = false
         var labels = false
-        var pillColor = UIColor.systemGray6
+        /// See-through, so content under the bar tints the pill: #E8E8E8
+        /// over white, and darker over colour.
+        var pillColor = UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: 0.11) : UIColor(white: 0, alpha: 0.09) }
         var tint = UIColor.secondaryLabel
         var selectedTint = UIColor.label
         var holdDelay = Duration.seconds(0.15)
