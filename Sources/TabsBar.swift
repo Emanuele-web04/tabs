@@ -32,14 +32,14 @@ struct TabsBar: UIViewRepresentable {
     }
 
     struct Style: Equatable, Sendable {
-        var spacing: CGFloat = 82
-        var pillSize = CGSize(width: 66, height: 40)
-        var sizedPill = false
-        var spacedTabs = false
+        /// Set by `tabSpacing` and `tabSize`. Left unset, they follow the
+        /// defaults, which are larger when the tabs have labels.
+        var customSpacing: CGFloat?
+        var customTabSize: CGSize?
         var labels = false
-        /// See-through, so content under the bar tints the pill: #E8E8E8
+        /// See-through, so content under the bar tints the pill: #EDEDED
         /// over white, and darker over colour.
-        var pillColor = UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: 0.11) : UIColor(white: 0, alpha: 0.09) }
+        var pillColor = UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: 0.11) : UIColor(white: 0, alpha: 0.07) }
         var tint = UIColor.secondaryLabel
         var selectedTint = UIColor.label
         var holdDelay = Duration.seconds(0.15)
@@ -51,15 +51,11 @@ struct TabsBar: UIViewRepresentable {
         var restDrift: CGFloat = 10
         var menuLeave: CGFloat = 12
 
-        var resolved: Style {
-            guard labels else { return self }
-            var style = self
-            if !spacedTabs { style.spacing = 86 }
-            if !sizedPill { style.pillSize = CGSize(width: style.spacing - 6, height: 54) }
-            return style
-        }
-
-        var segment: CGSize { CGSize(width: pillSize.width + 4, height: pillSize.height + 4) }
+        var spacing: CGFloat { customSpacing ?? (labels ? 86 : 82) }
+        /// Each tab's segment. The system's lens, and the pill drawn with it,
+        /// sits 2pt inside it on every side.
+        var tabSize: CGSize { customTabSize ?? (labels ? CGSize(width: spacing - 2, height: 58) : CGSize(width: 68, height: 44)) }
+        var pillSize: CGSize { CGSize(width: tabSize.width - 4, height: tabSize.height - 4) }
     }
 
     var items: [Item]
@@ -67,7 +63,7 @@ struct TabsBar: UIViewRepresentable {
     let menu: TabsMenu
     @Binding var selection: Int
 
-    private var size: CGSize { CGSize(width: style.spacing * CGFloat(items.count), height: style.segment.height) }
+    private var size: CGSize { CGSize(width: style.spacing * CGFloat(items.count), height: style.tabSize.height) }
 
     func makeCoordinator() -> TabsControl { TabsControl(self) }
 
@@ -76,7 +72,7 @@ struct TabsBar: UIViewRepresentable {
         control.selectedSegmentIndex = selection
         let bar = TabsBarView(frame: CGRect(origin: .zero, size: size))
         bar.control = control
-        let margin = (style.spacing - style.segment.width) / 2
+        let margin = (style.spacing - style.tabSize.width) / 2
         bar.bounds.origin.x = -margin
         control.frame = bar.bounds.insetBy(dx: margin, dy: 0)
         [control.pill, control, control.resting].forEach(bar.addSubview)
@@ -121,8 +117,8 @@ final class TabsControl: UISegmentedControl {
     init(_ bar: TabsBar) {
         self.bar = bar
         super.init(items: bar.items.map { _ in UIImage() })
-        bar.items.indices.forEach { setWidth(style.segment.width, forSegmentAt: $0) }
-        let gap = CGSize(width: max(style.spacing - style.segment.width, 1), height: 1)
+        bar.items.indices.forEach { setWidth(style.tabSize.width, forSegmentAt: $0) }
+        let gap = CGSize(width: max(style.spacing - style.tabSize.width, 1), height: 1)
         setDividerImage(UIGraphicsImageRenderer(size: gap).image { _ in }, forLeftSegmentState: .normal, rightSegmentState: .normal, barMetrics: .default)
         selectedSegmentTintColor = .clear
         addAction(UIAction { [unowned self] _ in
@@ -160,7 +156,7 @@ final class TabsControl: UISegmentedControl {
             row.subviews.forEach { $0.removeFromSuperview() }
             return items.enumerated().map { tab, item in
                 let icon = UIImageView(image: image(item))
-                icon.center = CGPoint(x: centerX(of: tab), y: style.segment.height / 2)
+                icon.center = CGPoint(x: centerX(of: tab), y: style.tabSize.height / 2)
                 row.addSubview(icon)
                 return icon
             }
@@ -171,7 +167,7 @@ final class TabsControl: UISegmentedControl {
         setNeedsLayout()
     }
 
-    private func centerX(of tab: Int) -> CGFloat { CGFloat(tab) * style.spacing + style.segment.width / 2 }
+    private func centerX(of tab: Int) -> CGFloat { CGFloat(tab) * style.spacing + style.tabSize.width / 2 }
 
     private func tab(at x: CGFloat) -> Int {
         min(max(Int((x - centerX(of: 0)) / style.spacing + 0.5), 0), numberOfSegments - 1)
@@ -192,13 +188,13 @@ final class TabsControl: UISegmentedControl {
 
     var regrabArea: CGRect? {
         guard let lens = raisedLens else { return nil }
-        return CGRect(x: centerX(of: raisedTab) - style.spacing / 2, y: lens.minY, width: style.spacing, height: style.segment.height - lens.minY)
+        return CGRect(x: centerX(of: raisedTab) - style.spacing / 2, y: lens.minY, width: style.spacing, height: style.tabSize.height - lens.minY)
     }
 
     var raisedLens: CGRect? {
         guard raised != nil else { return nil }
         let size = CGSize(width: style.pillSize.width * style.raisedScale, height: style.pillSize.height * style.raisedScale)
-        return CGRect(x: centerX(of: raisedTab) - size.width / 2, y: style.segment.height / 2 - style.raisedOffset - size.height / 2,
+        return CGRect(x: centerX(of: raisedTab) - size.width / 2, y: style.tabSize.height / 2 - style.raisedOffset - size.height / 2,
                       width: size.width, height: size.height)
     }
 
@@ -295,9 +291,9 @@ final class TabsControl: UISegmentedControl {
             window.bounds = glass
             window.center = CGPoint(x: glass.midX, y: glass.midY)
         }
-        let rise = lift > 0 ? max(style.segment.height / 2 - glass.midY, 0) : 0
+        let rise = lift > 0 ? max(style.tabSize.height / 2 - glass.midY, 0) : 0
         for tab in icons.outline.indices {
-            let y = style.segment.height / 2 - (tab == raisedTab && !lowering ? rise : 0)
+            let y = style.tabSize.height / 2 - (tab == raisedTab && !lowering ? rise : 0)
             [icons.outline[tab], icons.lifted[tab], icons.resting[tab]].forEach { $0.center.y = y }
         }
         pill.alpha = flat
@@ -378,7 +374,7 @@ final class TabsControl: UISegmentedControl {
             if lands { animation.duration = landed }
             lens.layer.add(animation, forKey: "lower " + (animation.keyPath?.dropFirst("transform.".count) ?? ""))
         }
-        let rest = style.segment.height / 2
+        let rest = style.tabSize.height / 2
         for icon in [icons.outline, icons.lifted, icons.resting].compactMap({ $0.indices.contains(raisedTab) ? $0[raisedTab] : nil }) {
             let fall = animations[1].copy() as! CASpringAnimation
             fall.keyPath = "position.y"

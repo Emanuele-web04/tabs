@@ -59,7 +59,7 @@ struct ContentView: View {
 
 Without a `selection`, `Tabs.Root` keeps its own, starting on the first tab. React to changes with `.onChange(of: tab)`, as with `TabView`.
 
-Use `Tabs.Root` as the root of the screen. It fills the window, ignores safe areas, and adds the bar's height to every tab's bottom safe area. The bar sits 10pt into the home indicator area, so it's closer to the bottom edge than the safe area alone would put it.
+Use `Tabs.Root` as the root of the screen. It fills the window, ignores safe areas, and extends every tab's bottom safe area to the top of the bar. The bar sits 10pt into the home indicator area, so it's closer to the bottom edge than the safe area alone would put it, and at least 8pt above the edge on screens without one.
 
 ## Anatomy
 
@@ -90,15 +90,15 @@ Style modifiers go through the environment, like `.tint`: apply them to the `Roo
 | Modifier | Default | Description |
 | --- | --- | --- |
 | `tabSpacing(_ spacing: CGFloat)` | 82 | Distance between the centres of neighbouring tabs. |
-| `indicatorSize(width:height:)` | 66 × 40 | Size of the resting pill. |
-| `indicatorColor(_ color: Color)` | Black at 9% (white at 11% in dark mode) | Colour of the resting pill. The default is see-through, so content under the bar tints it. |
+| `tabSize(width:height:)` | 68 × 44 | Size of each tab. The pill is drawn 2pt inside it on every side, the system lens's own inset, so the default pill is 64 × 40. |
+| `indicatorColor(_ color: Color)` | Black at 7% (white at 11% in dark mode) | Colour of the resting pill. The default is see-through, so content under the bar tints it. |
 | `iconTint(_ tint: Color, selected: Color)` | `secondaryLabel`, `label` | Colours for SF Symbols and template images. Images with their own colours are drawn as they are. Cut-outs in a selected image should be transparent rather than painted in the pill's colour, because the pill is see-through. |
-| `tabLabels(_ visibility: Visibility)` | `.hidden` | `.visible` shows each tab's label under its icon, laid out like the system tab bar: 10pt text, Medium, Semibold when selected. Unless set, the tabs are 86pt apart and the pill is 80 × 54. |
+| `tabLabels(_ visibility: Visibility)` | `.hidden` | `.visible` shows each tab's label under its icon, laid out like the system tab bar: 10pt text, Medium, Semibold when selected. Unless set, the tabs are 86pt apart and each tab is 84 × 58. |
 | `holdDelay(_ delay: Duration)` | 0.15 s, like a scroll view's touch delay | How long a finger has to stay on a tab before the lens comes to it. Quicker touches are taps. |
 | `menuDelay(_ delay: Duration)` | 0.5 s, like a long press | How long a finger rests on a tab before its menu opens. |
 | `stretchReduction(_ amount: CGFloat)` | 0, the system's stretch | How much of the system's stretch of the moving lens is removed. 0 keeps the system's stretch, 1 keeps the lens rigid. |
 
-Changing the number of tabs, `tabSpacing` or `indicatorSize` rebuilds the bar.
+Changing the number of tabs, `tabSpacing` or `tabSize` rebuilds the bar.
 
 Each tab needs its own `value`. Debug builds assert this.
 
@@ -152,7 +152,7 @@ Every touch on an open menu, whether on the panel or on the raised lens, is hand
 - **Fast flicks into a menu.** A fast flick into a menu can show slight refraction or overshoot. The system flexes the lens in a way the component can't read back.
 - **Touches below the bar.** A touch that starts below the bar's 44pt height doesn't reach it.
 - **One finger.** The bar handles one touch at a time.
-- **Fixed layout.** Tabs are icon-only, the menu panel is 250pt wide, and the bar's size comes from `tabSpacing` and `indicatorSize` rather than from the screen width.
+- **Fixed layout.** Tabs are icon-only, the menu panel is 250pt wide, and the bar's size comes from `tabSpacing` and `tabSize` rather than from the screen width.
 - **Content closures.** Every tab's content closure runs whenever the view that contains `Tabs.Root` re-renders.
 
 ## License

@@ -33,7 +33,6 @@ extension Tabs {
         }
 
         public var body: some View {
-            let style = style.resolved
             let selection = controlled ?? Binding { uncontrolled ?? tabs[0].value } set: { uncontrolled = $0 }
             let selected = tabs.firstIndex { $0.value == selection.wrappedValue }
             TabsContainer(tabs: tabs, selection: selected ?? 0) {
@@ -43,9 +42,7 @@ extension Tabs {
                             guard value != selection.wrappedValue else { return }
                             selection.wrappedValue = value
                         })
-                    .id([CGFloat(tabs.count), style.spacing, style.pillSize.width, style.pillSize.height])
-                    .padding(.top, 20)
-                    .padding(.bottom, -10) // sits 10pt into the home indicator area
+                    .id([CGFloat(tabs.count), style.spacing, style.tabSize.width, style.tabSize.height])
             }
             .ignoresSafeArea()
             .overlay { TabsMenuPanel(menu: menu, rows: menus, style: style) }
@@ -101,14 +98,33 @@ private final class TabsController<Value: Hashable>: UIViewController {
         bar.didMove(toParent: self)
     }
 
-    private func barHeight(_ height: CGFloat) {
-        tabs.additionalSafeAreaInsets.bottom = height
+    /// From the bottom of the screen to the top of the bar.
+    private var barHeight: CGFloat = 0
+
+    /// The content's bottom safe area ends at the top of the bar. The system
+    /// already counts the home indicator's area, so only the rest is added.
+    private func setBarHeight(_ height: CGFloat) {
+        barHeight = height
+        tabs.additionalSafeAreaInsets.bottom = max(height - view.safeAreaInsets.bottom, 0)
+    }
+
+    override func viewSafeAreaInsetsDidChange() {
+        super.viewSafeAreaInsetsDidChange()
+        setBarHeight(barHeight)
     }
 
     func show(_ tabs: [Tabs.Tab<Value>], selected: Int, bar: some View) {
-        self.bar.rootView = AnyView(bar
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { [weak self] in self?.barHeight($0) }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom))
+        // The reader stays inside the safe area so it can read the home
+        // indicator's height; the bar inside it reaches the screen's edge.
+        self.bar.rootView = AnyView(GeometryReader { proxy in
+            bar
+                // 10pt into the home indicator's area, and at least 8pt above
+                // the edge on screens without one.
+                .padding(.bottom, max(proxy.safeAreaInsets.bottom - 10, 8))
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { [weak self] in self?.setBarHeight($0) }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                .ignoresSafeArea(edges: .bottom)
+        })
         content = Dictionary(tabs.map { ($0.value, $0.content) }) { $1 }
         for (value, host) in hosts { host.show(content[value] ?? AnyView(EmptyView())) }
         if self.tabs.tabs.map({ $0.userInfo as? Value }) != tabs.map(\.value) {
@@ -167,9 +183,9 @@ extension EnvironmentValues {
 
 @available(iOS 26.0, *)
 public extension View {
-    func tabSpacing(_ spacing: CGFloat) -> some View { tabsStyle { $0.spacing = spacing; $0.spacedTabs = true } }
+    func tabSpacing(_ spacing: CGFloat) -> some View { tabsStyle { $0.customSpacing = spacing } }
 
-    func indicatorSize(width: CGFloat, height: CGFloat) -> some View { tabsStyle { $0.pillSize = CGSize(width: width, height: height); $0.sizedPill = true } }
+    func tabSize(width: CGFloat, height: CGFloat) -> some View { tabsStyle { $0.customTabSize = CGSize(width: width, height: height) } }
 
     func indicatorColor(_ color: Color) -> some View { tabsStyle { $0.pillColor = UIColor(color) } }
 
@@ -322,7 +338,7 @@ private struct TabsMenuPanel: View {
 
     private func regrabArea(_ tab: Int, in area: CGSize) -> CGRect {
         let x = area.width / 2 + (CGFloat(tab) - CGFloat(rows.count - 1) / 2) * style.spacing
-        let top = style.segment.height / 2 + style.raisedOffset + style.pillSize.height * style.raisedScale / 2
+        let top = style.tabSize.height / 2 + style.raisedOffset + style.pillSize.height * style.raisedScale / 2
         return CGRect(x: x - style.spacing / 2, y: area.height - top, width: style.spacing, height: top)
     }
 
@@ -341,7 +357,7 @@ private struct TabsMenuPanel: View {
         let stage = stage
         let x = area.width / 2 + (CGFloat(tab) - CGFloat(self.rows.count - 1) / 2) * style.spacing
         let width = style.pillSize.width * style.raisedScale
-        let top = style.segment.height / 2 + style.raisedOffset + style.pillSize.height * style.raisedScale / 2
+        let top = style.tabSize.height / 2 + style.raisedOffset + style.pillSize.height * style.raisedScale / 2
         return VStack(alignment: .leading, spacing: 0) { rows }
             .buttonStyle(TabsMenuRow(menu: menu, tab: tab, space: space))
             .padding(.vertical, 8)
