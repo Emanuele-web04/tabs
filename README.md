@@ -15,7 +15,7 @@ A SwiftUI tab bar built on the real iOS 26 Liquid Glass lens. Under the hood it 
 This fork of [sunniekapar/tabs](https://github.com/sunniekapar/tabs) is a Swift package. Add it in Xcode with **File › Add Package Dependencies…**, or in `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/Emanuele-web04/tabs.git", exact: "0.1.2")
+.package(url: "https://github.com/Emanuele-web04/tabs.git", exact: "0.1.3")
 ```
 
 and `import Tabs`. The package's iOS 18 floor only lets lower deployment targets link it; every type still needs iOS 26.
