@@ -176,7 +176,19 @@ private final class TabsRootView: UIView {
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         let view = super.hitTest(point, with: event)
         guard view === bar, let content else { return view }
+        // SwiftUI's host can answer a repeat hit test for the same touch with itself rather than
+        // the control inside it, so the control is asked directly before the touch passes through.
+        if let control = bar.flatMap(Self.control(in:)) {
+            let local = convert(point, to: control)
+            if control.point(inside: local, with: event) { return control.hitTest(local, with: event) ?? control }
+        }
         return content.hitTest(convert(point, to: content), with: event)
+    }
+
+    private static func control(in view: UIView) -> TabsControl? {
+        if let control = view as? TabsControl { return control }
+        for subview in view.subviews { if let control = control(in: subview) { return control } }
+        return nil
     }
 }
 
