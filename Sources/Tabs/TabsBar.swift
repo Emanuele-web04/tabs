@@ -7,6 +7,9 @@ struct TabsBar: UIViewRepresentable {
         var image: UIImage
         var selectedImage: UIImage
         var hasMenu = false
+        /// A dot on the icon's top-right corner, and what VoiceOver reads for it.
+        var badge: UIColor?
+        var badgeValue: String?
 
         func labelled(_ tint: UIColor, selected selectedTint: UIColor, in traits: UITraitCollection) -> Item {
             var item = self
@@ -50,6 +53,7 @@ struct TabsBar: UIViewRepresentable {
         var menuDim: CGFloat = 0.2
         var restDrift: CGFloat = 10
         var menuLeave: CGFloat = 12
+        var badgeSize: CGFloat = 8
 
         var spacing: CGFloat { customSpacing ?? (labels ? 86 : 82) }
         /// Each tab's segment. The system's lens, and the pill drawn with it,
@@ -157,6 +161,7 @@ final class TabsControl: UISegmentedControl {
             return items.enumerated().map { tab, item in
                 let icon = UIImageView(image: image(item))
                 icon.center = CGPoint(x: centerX(of: tab), y: style.tabSize.height / 2)
+                if let badge = item.badge { icon.addSubview(dot(badge, on: icon.bounds)) }
                 row.addSubview(icon)
                 return icon
             }
@@ -165,6 +170,15 @@ final class TabsControl: UISegmentedControl {
                  row(resting, \.selectedImage, tint: style.selectedTint))
         shown = nil
         setNeedsLayout()
+    }
+
+    /// Drawn on every copy of the icon (outline, lifted, resting), so it shows whichever is seen.
+    private func dot(_ color: UIColor, on icon: CGRect) -> UIView {
+        let side = style.badgeSize
+        let dot = UIView(frame: CGRect(x: icon.maxX - side * 0.75, y: icon.minY - side * 0.25, width: side, height: side))
+        dot.backgroundColor = color
+        dot.cornerConfiguration = .capsule()
+        return dot
     }
 
     private func centerX(of tab: Int) -> CGFloat { CGFloat(tab) * style.spacing + style.tabSize.width / 2 }
@@ -219,6 +233,7 @@ final class TabsControl: UISegmentedControl {
         for segment in lifted.superview?.subviews ?? [] where segment !== lifted {
             let tab = tab(at: segment.frame.midX)
             segment.accessibilityLabel = bar.items[tab].title
+            segment.accessibilityValue = bar.items[tab].badgeValue
             let open = UIAccessibilityCustomAction(name: String(localized: "Open menu")) { [unowned self] _ in
                 selectedSegmentIndex = tab
                 bar.selection = tab

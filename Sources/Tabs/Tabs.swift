@@ -12,6 +12,7 @@ extension Tabs {
         private let items: [TabsBar.Item]
         private let menus: [AnyView?]
         @Environment(\.tabsStyle) private var style
+        @Environment(\.tabsBarHidden) private var barHidden
 
         @State private var menu = TabsMenu()
 
@@ -35,7 +36,7 @@ extension Tabs {
         public var body: some View {
             let selection = controlled ?? Binding { uncontrolled ?? tabs[0].value } set: { uncontrolled = $0 }
             let selected = tabs.firstIndex { $0.value == selection.wrappedValue }
-            TabsContainer(tabs: tabs, selection: selected ?? 0) {
+            TabsContainer(tabs: tabs, selection: selected ?? 0, barHidden: barHidden) {
                 TabsBar(items: items, style: style, menu: menu,
                         selection: Binding { selected ?? 0 } set: {
                             let value = tabs[$0].value
@@ -57,6 +58,7 @@ extension Tabs {
 private struct TabsContainer<Value: Hashable, Bar: View>: UIViewControllerRepresentable {
     let tabs: [Tabs.Tab<Value>]
     let selection: Int
+    let barHidden: Bool
     @ViewBuilder let bar: Bar
 
     func makeUIViewController(context: Context) -> TabsController<Value> {
@@ -65,6 +67,7 @@ private struct TabsContainer<Value: Hashable, Bar: View>: UIViewControllerRepres
 
     func updateUIViewController(_ controller: TabsController<Value>, context: Context) {
         controller.show(tabs, selected: selection, bar: bar)
+        controller.setBarHidden(barHidden)
     }
 }
 
@@ -100,12 +103,27 @@ private final class TabsController<Value: Hashable>: UIViewController {
 
     /// From the bottom of the screen to the top of the bar.
     private var barHeight: CGFloat = 0
+    private var barHidden = false
 
     /// The content's bottom safe area ends at the top of the bar. The system
     /// already counts the home indicator's area, so only the rest is added.
+    /// A hidden bar gives the content the whole height.
     private func setBarHeight(_ height: CGFloat) {
         barHeight = height
-        tabs.additionalSafeAreaInsets.bottom = max(height - view.safeAreaInsets.bottom, 0)
+        tabs.additionalSafeAreaInsets.bottom = barHidden ? 0 : max(height - view.safeAreaInsets.bottom, 0)
+    }
+
+    /// Slides the bar below the screen's edge and out of touch, or back.
+    func setBarHidden(_ hidden: Bool) {
+        guard hidden != barHidden else { return }
+        barHidden = hidden
+        bar.view.isUserInteractionEnabled = !hidden
+        let change = { [self] in
+            bar.view.alpha = hidden ? 0 : 1
+            bar.view.transform = hidden ? CGAffineTransform(translationX: 0, y: barHeight) : .identity
+            setBarHeight(barHeight)
+        }
+        if view.window == nil { change() } else { UIView.animate(springDuration: 0.35, bounce: 0, animations: change) }
     }
 
     override func viewSafeAreaInsetsDidChange() {
@@ -179,6 +197,7 @@ private final class TabsPanelHost: UIHostingController<AnyView> {
 @available(iOS 26.0, *)
 extension EnvironmentValues {
     @Entry var tabsStyle = TabsBar.Style()
+    @Entry var tabsBarHidden = false
 }
 
 @available(iOS 26.0, *)
@@ -200,6 +219,10 @@ public extension View {
     func menuDelay(_ delay: Duration) -> some View { tabsStyle { $0.menuDelay = delay } }
 
     func stretchReduction(_ amount: CGFloat) -> some View { tabsStyle { $0.stretchReduction = amount } }
+
+    /// Hides the bar (a pushed screen that takes the whole height) or shows it again. The content's
+    /// bottom safe area follows: it ends at the top of a shown bar, at the home indicator otherwise.
+    func tabsBar(_ visibility: Visibility) -> some View { environment(\.tabsBarHidden, visibility == .hidden) }
 
     private func tabsStyle(_ change: @escaping (inout TabsBar.Style) -> Void) -> some View {
         transformEnvironment(\.tabsStyle, transform: change)
@@ -240,6 +263,15 @@ extension Tabs {
             self.value = value
             item = TabsBar.Item(title: String(localized: title), image: uiImage, selectedImage: selectedUIImage ?? uiImage)
             self.content = AnyView(content())
+        }
+
+        /// A dot at the top-right of the tab's icon, in `color`; nil removes it. VoiceOver reads
+        /// `accessibilityValue` with the tab's label.
+        public func badge(_ color: Color?, accessibilityValue: LocalizedStringResource? = nil) -> Tab {
+            var copy = self
+            copy.item.badge = color.map { UIColor($0) }
+            copy.item.badgeValue = color == nil ? nil : accessibilityValue.map { String(localized: $0) }
+            return copy
         }
 
         public func contextMenu(@ViewBuilder menuItems: () -> some View) -> Tab {

@@ -12,7 +12,15 @@ A SwiftUI tab bar built on the real iOS 26 Liquid Glass lens. Under the hood it 
 
 ## Installation
 
-Copy the two files in `Sources/` into your project. There is no package.
+This fork of [sunniekapar/tabs](https://github.com/sunniekapar/tabs) is a Swift package. Add it in Xcode with **File › Add Package Dependencies…**, or in `Package.swift`:
+
+```swift
+.package(url: "https://github.com/Emanuele-web04/tabs.git", exact: "0.1.0")
+```
+
+and `import Tabs`. The package's iOS 18 floor only lets lower deployment targets link it; every type still needs iOS 26.
+
+Compared with upstream it adds `tabsBar(_:)`, to hide the bar on pushed screens, and `Tab.badge(_:accessibilityValue:)`.
 
 The glass is drawn at up to 120Hz, and the bar follows it frame by frame. On ProMotion iPhones the app is capped at 60Hz unless its Info.plist contains:
 
@@ -98,6 +106,8 @@ Style modifiers go through the environment, like `.tint`: apply them to the `Roo
 | `menuDelay(_ delay: Duration)` | 0.5 s, like a long press | How long a finger rests on a tab before its menu opens. |
 | `stretchReduction(_ amount: CGFloat)` | 0, the system's stretch | How much of the system's stretch of the moving lens is removed. 0 keeps the system's stretch, 1 keeps the lens rigid. |
 
+| `tabsBar(_ visibility: Visibility)` | `.visible` | `.hidden` slides the bar away and gives its room back to the content's safe area, for example while a tab has a screen pushed. Like the other modifiers it goes on the `Root` or a view containing it, so drive it from state such as the navigation path. |
+
 Changing the number of tabs, `tabSpacing` or `tabSize` rebuilds the bar.
 
 Each tab needs its own `value`. Debug builds assert this.
@@ -110,6 +120,7 @@ Each tab needs its own `value`. Debug builds assert this.
 | `init(_ title: LocalizedStringResource, image: ImageResource, selectedImage: ImageResource? = nil, value:content:)` | An image from an asset catalog. |
 | `init(_ title: LocalizedStringResource, image: String, selectedImage: String? = nil, value:content:)` | An image from an asset catalog, by name. |
 | `init(_ title: LocalizedStringResource, uiImage: UIImage, selectedUIImage: UIImage? = nil, value:content:)` | Any image, drawn at its own size. |
+| `badge(_ color: Color?, accessibilityValue:) -> Tab` | An 8pt dot at the top-right of the icon, in `color`; `nil` removes it. VoiceOver reads `accessibilityValue` after the tab's label. |
 | `contextMenu(menuItems:) -> Tab` | The menu that opens when a finger rests on the tab. Each `Button` inside becomes a row. |
 
 Without a selected image, the tab uses the same image in both states. VoiceOver reads the title, and `tabLabels(.visible)` shows it.
