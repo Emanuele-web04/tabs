@@ -15,12 +15,12 @@ A SwiftUI tab bar built on the real iOS 26 Liquid Glass lens. Under the hood it 
 This fork of [sunniekapar/tabs](https://github.com/sunniekapar/tabs) is a Swift package. Add it in Xcode with **File › Add Package Dependencies…**, or in `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/Emanuele-web04/tabs.git", exact: "0.1.1")
+.package(url: "https://github.com/Emanuele-web04/tabs.git", exact: "0.1.2")
 ```
 
 and `import Tabs`. The package's iOS 18 floor only lets lower deployment targets link it; every type still needs iOS 26.
 
-Compared with upstream it adds `tabsBar(_:)`, to hide the bar on pushed screens, and `Tab.badge(_:accessibilityValue:)`.
+Compared with upstream it adds `tabsBar(_:)`, to hide the bar on pushed screens, `tabsBarLeadingInset(_:)`, to centre it beside a sidebar, and `Tab.badge(_:accessibilityValue:)`.
 
 The glass is drawn at up to 120Hz, and the bar follows it frame by frame. On ProMotion iPhones the app is capped at 60Hz unless its Info.plist contains:
 
@@ -107,6 +107,7 @@ Style modifiers go through the environment, like `.tint`: apply them to the `Roo
 | `stretchReduction(_ amount: CGFloat)` | 0, the system's stretch | How much of the system's stretch of the moving lens is removed. 0 keeps the system's stretch, 1 keeps the lens rigid. |
 
 | `tabsBar(_ visibility: Visibility)` | `.visible` | `.hidden` slides the bar away and gives its room back to the content's safe area, for example while a tab has a screen pushed. Like the other modifiers it goes on the `Root` or a view containing it, so drive it from state such as the navigation path. |
+| `tabsBarLeadingInset(_ inset: CGFloat)` | 0 | Centres the bar in the width left after `inset` from the leading edge, for example beside an iPad sidebar. Changes animate. |
 
 Changing the number of tabs, `tabSpacing` or `tabSize` rebuilds the bar.
 

@@ -13,6 +13,7 @@ extension Tabs {
         private let menus: [AnyView?]
         @Environment(\.tabsStyle) private var style
         @Environment(\.tabsBarHidden) private var barHidden
+        @Environment(\.tabsBarLeadingInset) private var leadingInset
 
         @State private var menu = TabsMenu()
 
@@ -44,6 +45,9 @@ extension Tabs {
                             selection.wrappedValue = value
                         })
                     .id([CGFloat(tabs.count), style.spacing, style.tabSize.width, style.tabSize.height])
+                    .frame(maxWidth: .infinity)
+                    .padding(.leading, leadingInset)
+                    .animation(.smooth, value: leadingInset)
             }
             .ignoresSafeArea()
             .overlay { TabsMenuPanel(menu: menu, rows: menus, style: style) }
@@ -210,6 +214,7 @@ private final class TabsPanelHost: UIHostingController<AnyView> {
 extension EnvironmentValues {
     @Entry var tabsStyle = TabsBar.Style()
     @Entry var tabsBarHidden = false
+    @Entry var tabsBarLeadingInset: CGFloat = 0
 }
 
 @available(iOS 26.0, *)
@@ -235,6 +240,10 @@ public extension View {
     /// Hides the bar (a pushed screen that takes the whole height) or shows it again. The content's
     /// bottom safe area follows: it ends at the top of a shown bar, at the home indicator otherwise.
     func tabsBar(_ visibility: Visibility) -> some View { environment(\.tabsBarHidden, visibility == .hidden) }
+
+    /// Centres the bar in the width that's left after `inset` from the leading edge, for
+    /// example beside a sidebar. Changes animate.
+    func tabsBarLeadingInset(_ inset: CGFloat) -> some View { environment(\.tabsBarLeadingInset, inset) }
 
     private func tabsStyle(_ change: @escaping (inout TabsBar.Style) -> Void) -> some View {
         transformEnvironment(\.tabsStyle, transform: change)
