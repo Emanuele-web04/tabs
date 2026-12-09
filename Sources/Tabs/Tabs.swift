@@ -146,7 +146,9 @@ private final class TabsController<Value: Hashable>: UIViewController {
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { [weak self] in self?.setBarHeight($0) }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 .ignoresSafeArea(edges: .bottom)
-        })
+        }
+        // The keyboard covers the bar, as it covers the system tab bar.
+        .ignoresSafeArea(.keyboard))
         content = Dictionary(tabs.map { ($0.value, $0.content) }) { $1 }
         for (value, host) in hosts { host.show(content[value] ?? AnyView(EmptyView())) }
         if self.tabs.tabs.map({ $0.userInfo as? Value }) != tabs.map(\.value) {
